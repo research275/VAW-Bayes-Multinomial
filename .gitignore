@@ -2,3 +2,23 @@
 .Rhistory
 .RData
 .Ruserdata
+
+# Manuscript, review response and LaTeX files (not part of the repository)
+*.tex
+*.aux
+*.bbl
+*.bcf
+*.blg
+*.log
+*.out
+*.run.xml
+*.synctex.gz
+Elsevier_Article__elsarticle__TemplateV2/
+
+# Unzipped data (the repository keeps the zipped files)
+data/raw/*.csv
+data/processed/*.csv
+
+# Outputs recreated by the scripts; only the saved models are kept
+results/*
+!results/model/

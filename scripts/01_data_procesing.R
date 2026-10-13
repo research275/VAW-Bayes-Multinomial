@@ -19,6 +19,8 @@
 #
 # Output:
 #   Cleaned dataset: non_fatal_data_model.csv
+#   Records remaining after each step: results/data_flow_counts.csv
+#   Records by year and type of violence: results/records_by_year.csv
 #
 # ==============================================================================
 
@@ -44,7 +46,18 @@ domestic_2015_2023 <- read.csv("data/raw/domestic_violence_2015_2023.csv")
 cat("Sexual violence dataset:", nrow(sexual_2015_2023), "rows and", ncol(sexual_2015_2023), "columns.\n")
 cat("Interpersonal violence dataset:", nrow(interpersonal_2015_2023), "rows and", ncol(interpersonal_2015_2023), "columns.\n")
 cat("Domestic violence dataset:", nrow(domestic_2015_2023), "rows and", ncol(domestic_2015_2023), "columns.\n")
- 
+
+# Records remaining after each processing step (for the data flow diagram)
+data_flow <- data.frame(
+  step = c("Sexual violence 2015-2023", "Interpersonal violence 2015-2023",
+           "Domestic violence 2015-2023", "Non-fatal injuries 2024"),
+  records = c(nrow(sexual_2015_2023), nrow(interpersonal_2015_2023),
+              nrow(domestic_2015_2023), nrow(non_fatal_2024))
+)
+log_step <- function(step, data) {
+  data_flow <<- rbind(data_flow, data.frame(step = step, records = nrow(data)))
+}
+
 # Regarding the 2024 dataset, it includes records that are not related to the Gender-Based Violence (GBV) indicator.  
 # The GBV indicator comprises cases of suspect sexual offenses, interpersonal violence, and domestic violence.  
 # Therefore, only records corresponding to these three categories were selected for further analysis.
@@ -66,6 +79,7 @@ non_fatal_2024 <- non_fatal_2024 %>%
     "7 Lesiones por Eventos de Transporte",
     "8 Lesiones Accidentales"
   ))
+log_step("Non-fatal injuries 2024 without transport and accidental injuries", non_fatal_2024)
 
 
 ## Merge all datasets
@@ -79,6 +93,7 @@ non_fatal_data <- bind_rows(
 )
 
 cat("Final merged dataset:", nrow(non_fatal_data), "rows and", ncol(non_fatal_data), "columns.\n")
+log_step("Merged dataset", non_fatal_data)
 
 ## Standardize text information
 
@@ -120,6 +135,7 @@ non_fatal_data <- non_fatal_data %>%
 # Note: Gender identity is not available for all records
 non_fatal_data <- non_fatal_data %>% 
   filter(victim_sex == "Mujer")
+log_step("Female victims", non_fatal_data)
 
 # Remove victim_sex column as all remaining records are female
 non_fatal_data <- non_fatal_data %>% 
@@ -128,6 +144,7 @@ non_fatal_data <- non_fatal_data %>%
 # Keep only victims born in Colombia
 non_fatal_data <- non_fatal_data %>%
   filter(victim_country_of_birth == "Colombia")
+log_step("Born in Colombia", non_fatal_data)
 
 ## Standardize violence context variable
 
@@ -406,6 +423,7 @@ relevant_aggressors <- c(
 
 non_fatal_data <- non_fatal_data %>%
   filter(type_of_perpetrator %in% relevant_aggressors)
+log_step("Perpetrator in the five relevant categories", non_fatal_data)
 
 ## Standardize victim age
 
@@ -424,6 +442,7 @@ non_fatal_data <- non_fatal_data %>%
 # Remove records with undetermined age
 non_fatal_data <- non_fatal_data %>% 
   filter(victim_age_major_minor_group != "Por determinar")
+log_step("Age determined", non_fatal_data)
 
 # Remove judicial_age variable (redundant with victim_age_group)
 non_fatal_data <- non_fatal_data %>% 
@@ -484,6 +503,7 @@ non_fatal_data <- non_fatal_data %>%
     "Jovenes",
     "Adultez"
   ))
+log_step("Aged under 60", non_fatal_data)
 
 ## Standardize sociedemographic variables 
 
@@ -556,6 +576,7 @@ non_gbv_circumstances <- c("Bala perdida", "Riña")
 
 non_fatal_data <- non_fatal_data %>%
   filter(!event_circumstance %in% non_gbv_circumstances)
+log_step("Circumstances corresponding to GBV", non_fatal_data)
 
 ## Create type of violence classification variable
 
@@ -658,6 +679,14 @@ violence_types_to_keep <- c(
 
 non_fatal_data <- non_fatal_data %>%
   filter(type_of_violence %in% violence_types_to_keep)
+log_step("Four typologies of violence (final dataset)", non_fatal_data)
+
+dir.create("results", showWarnings = FALSE)
+write.csv(data_flow, "results/data_flow_counts.csv", row.names = FALSE)
+
+records_by_year <- non_fatal_data %>%
+  count(year_of_event, type_of_violence)
+write.csv(records_by_year, "results/records_by_year.csv", row.names = FALSE)
 
 ## Convert all variables to factors
 
